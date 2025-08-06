@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  partner
+  admin
+}
+
+enum QuestionInputType {
+  TEXT
+  TEXTAREA
+  RADIO
+  CHECKBOX
+  DROPDOWN
+  NUMBER
+  FILE
+}
+
+model User {
+  id       Int     @id @default(autoincrement())
+  name     String
+  email    String? @unique
+  mobile   String? @unique
+  password String
+  role     Role    @default(user)
+
+  profile                Profile?
+  questionnairesOwned    Questionnaire[]       @relation("OwnedQuestionnaires")
+  editableQuestionnaires QuestionnaireEditor[]
+  responses              Response[]
+  tickets                Ticket[]
+  replies                TicketReply[]
+}
+
+model Profile {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @unique
+  codemelli  String?  @unique
+  address    String?
+  postalcode String?
+  tel        String?
+  photoUrl   String?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Category {
+  id             Int             @id @default(autoincrement())
+  name           String          @unique
+  slug           String          @unique
+  imageUrl       String?
+  questionnaires Questionnaire[]
+}
+
+model Questionnaire {
+  id          Int            @id @default(autoincrement())
+  title       String
+  slug        String         @unique
+  description String?
+  imageUrl    String?
+  isActive    Boolean        @default(true)
+  isPaid      Boolean        @default(false)
+  price       Decimal?       @db.Decimal(10,2)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  ownerId     Int
+  owner       User           @relation("OwnedQuestionnaires", fields: [ownerId], references: [id])
+
+  categoryId  Int?
+  category    Category?      @relation(fields: [categoryId], references: [id])
+
+  questions   Question[]
+  editors     QuestionnaireEditor[]
+  responses   Response[]
+  scoreRanges ScoreRange[]
+}
+
+
+model QuestionnaireEditor {
+  id              Int     @id @default(autoincrement())
+  questionnaireId Int
+  userId          Int
+  canEdit         Boolean @default(false)
+
+  questionnaire Questionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([questionnaireId, userId])
+}
+
+model Question {
+  id              Int               @id @default(autoincrement())
+  questionnaireId Int
+  text            String
+  inputType       QuestionInputType
+  order           Int               @default(0)
+  required        Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+
+  questionnaire  Questionnaire    @relation(fields: [questionnaireId], references: [id], onDelete: Cascade)
+  answerOptions  AnswerOption[]
+  responseAnswers ResponseAnswer[]
+}
+
+model AnswerOption {
+  id         Int           @id @default(autoincrement())
+  questionId Int
+  text       String
+  value      String
+  order      Int           @default(0)
+  score      Int           @default(0)
+
+  question       Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  responseAnswers ResponseAnswer[]
+}
+
+model Response {
+  id              Int      @id @default(autoincrement())
+  questionnaireId Int
+  userId          Int?
+  user            User?    @relation(fields: [userId], references: [id])
+  createdAt       DateTime @default(now())
+
+  questionnaire Questionnaire    @relation(fields: [questionnaireId], references: [id], onDelete: Cascade)
+  answers       ResponseAnswer[]
+}
+
+model ResponseAnswer {
+  id         Int           @id @default(autoincrement())
+  responseId Int
+  questionId Int
+  optionId   Int?
+  text       String?
+
+  response   Response      @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question   Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  option     AnswerOption? @relation(fields: [optionId], references: [id], onDelete: Cascade)
+}
+
+model ScoreRange {
+  id              Int           @id @default(autoincrement())
+  questionnaire   Questionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Cascade)
+  questionnaireId Int
+  minScore        Int
+  maxScore        Int
+  description     String
+}
+
+model Ticket {
+  id         Int      @id @default(autoincrement())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     Int
+  department String?
+  title      String
+  message    String
+  fileUrl    String?
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+
+  replies    TicketReply[]
+}
+
+model TicketReply {
+  id        Int      @id @default(autoincrement())
+  ticketId  Int
+  userId    Int?
+  message   String
+  createdAt DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id])
+  user   User?  @relation(fields: [userId], references: [id])
+}
