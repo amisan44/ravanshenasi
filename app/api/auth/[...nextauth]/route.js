@@ -3,7 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import prisma from "@/lib/prisma";
 import { compare } from "bcryptjs";
 
-export const authOptions = {
+const handler = NextAuth({
   session: {
     strategy: "jwt",
   },
@@ -51,11 +51,9 @@ export const authOptions = {
       return token;
     },
     async session({ session, token }) {
-      // اطلاعات اصلی از توکن
       session.user.id = token.userId;
       session.user.role = token.role;
 
-      // دریافت اطلاعات پروفایل کاربر
       const profile = await prisma.profile.findUnique({
         where: { userId: token.userId },
         select: { photoUrl: true },
@@ -69,8 +67,6 @@ export const authOptions = {
   pages: {
     signIn: "/auth/login",
   },
-};
-
-const handler = NextAuth(authOptions);
+});
 
 export { handler as GET, handler as POST };
